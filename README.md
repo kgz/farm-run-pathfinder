@@ -37,7 +37,8 @@ The plugin never clicks, types or acts for you. It only shows information.
 - After you press **Build run**, a flashing "Farm run" button in the bank shows just the items you need, with
   how many of each: seeds and saplings, gardener payments (noted is fine), compost, tools, coins, runes or
   tablets and travel items. Green is carried, yellow is in your bank or at the tool leprechaun, red is missing.
-  A vine grows round the button while it waits for you.
+  A vine grows round the button while it waits for you. Clicking a potion that lives only in potion storage
+  withdraws it from there.
 - Equipment is chosen slot by slot: a staff that covers the run's runes is wielded ahead of magic secateurs.
 - Barbarian seed planting is read from the game; once you've learned it, herb runs don't ask for a seed dibber.
 - At a bank stop partway through a big run, it shows what to deposit first, then what to take for the rest.

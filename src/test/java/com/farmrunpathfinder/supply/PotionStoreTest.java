@@ -32,4 +32,19 @@ public class PotionStoreTest
 		assertEquals(Integer.valueOf(1), counts.get(ItemID._2DOSE2COMBAT));
 		assertEquals(2, counts.size());
 	}
+
+	@Test
+	public void widgetIndexNeedsAClientAndItem()
+	{
+		assertEquals(-1, PotionStore.widgetIndex(null, ItemID._4DOSEDIVINECOMBAT));
+		assertEquals(-1, PotionStore.widgetIndex(null, ItemID.VIAL_EMPTY));
+		assertEquals(-1, PotionStore.widgetIndex(null, 0));
+		assertEquals(-1, PotionStore.widgetIndex(null, -1));
+	}
+
+	@Test
+	public void prepareWidgetsIgnoresAMissingClient()
+	{
+		PotionStore.prepareWidgets(null);
+	}
 }

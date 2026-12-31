@@ -200,7 +200,7 @@ public class FarmRunPathfinderPlugin extends Plugin
 		settings.addListener(onSettingsReloaded);
 		settings.addSaveListener(onSettingsSaved);
 		clientThread.invoke(holdingsTracker::loadCaches);
-		farmBankTab.startUp(runSession::bankSupplies, runSession::depositNow);
+		farmBankTab.startUp(runSession::bankSupplies, runSession::depositNow, holdingsTracker::getHoldings);
 		seedVaultSection.startUp(runSession::seedVaultSeeds);
 		overlayManager.add(guidanceOverlay);
 		overlayManager.add(highlightOverlay);

@@ -3,6 +3,7 @@ package com.farmrunpathfinder.bank;
 import static net.runelite.client.plugins.banktags.BankTagsPlugin.BANK_ITEM_HEIGHT;
 import static net.runelite.client.plugins.banktags.BankTagsPlugin.BANK_ITEM_WIDTH;
 import com.farmrunpathfinder.supply.Holdings;
+import com.farmrunpathfinder.supply.PotionStore;
 import com.farmrunpathfinder.supply.SupplyLine;
 import com.farmrunpathfinder.supply.SupplyPlan;
 import java.awt.Color;
@@ -15,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -51,14 +53,15 @@ import net.runelite.client.util.Text;
 
 /**
  * Draws the "Farm run" bank view (SPEC 13.3): the normal items are hidden and the plan's items are laid
- * out in sections (Travel, Runes, Seeds & saplings, ...) with "/ N" needed text. Items the bank doesn't hold
+ * out in sections (Travel, Runes, Seeds & saplings, ...) with "/ N" needed text. Items only in potion
+ * storage show the stored quantity with withdraw actions. Items neither the bank nor potion storage holds
  * are shown faded, with a "Details" option. Everything else in the bank follows at the end so it stays
  * usable.
  *
  * <p>Adapted from Quest Helper's {@code QuestBankTab} (BSD-2, see THIRD_PARTY_NOTICES). The bank is put in
  * its "searching" state so every item widget exists, then those widgets are reused and moved. Withdrawing
- * works because menu clicks are re-pointed at the item's real bank slot. All methods run on the client
- * thread.
+ * works because menu clicks are re-pointed at the item's real bank slot, or at the potion-store widget when
+ * the item lives only in potion storage. All methods run on the client thread.
  */
 @Singleton
 public class FarmBankTab
@@ -101,6 +104,7 @@ public class FarmBankTab
 	private Supplier<SupplyPlan> plan = () -> SupplyPlan.EMPTY;
 	/** At a bank visit partway through a run: what to deposit first, by name; empty otherwise. */
 	private Supplier<List<String>> deposit = java.util.Collections::emptyList;
+	private Supplier<Holdings> holdings = () -> Holdings.EMPTY;
 	private boolean enabled;
 
 	@Inject
@@ -113,10 +117,11 @@ public class FarmBankTab
 		this.button = button;
 	}
 
-	public void startUp(Supplier<SupplyPlan> plan, Supplier<List<String>> deposit)
+	public void startUp(Supplier<SupplyPlan> plan, Supplier<List<String>> deposit, Supplier<Holdings> holdings)
 	{
 		this.plan = plan;
 		this.deposit = deposit;
+		this.holdings = holdings;
 	}
 
 	/** The bank is open. Client thread. */
@@ -265,7 +270,7 @@ public class FarmBankTab
 			return;
 		}
 
-		// Items were moved, so point the click at the item's real bank slot.
+		// Items were moved, so point the click at the item's real bank slot, or at potion storage.
 		final Widget widget = menu.getWidget();
 		final ItemContainer bank = client.getItemContainer(InventoryID.BANK);
 		if (widget != null && widget.getItemId() > -1 && bank != null)
@@ -274,6 +279,17 @@ public class FarmBankTab
 			if (slot > -1 && menu.getParam0() != slot)
 			{
 				menu.setParam0(slot);
+				return;
+			}
+			if (slot < 0 && storedCount(holdings.get(), widget.getItemId()) > 0)
+			{
+				final int idx = PotionStore.widgetIndex(client, widget.getItemId());
+				if (idx > -1)
+				{
+					PotionStore.prepareWidgets(client);
+					menu.setParam1(InterfaceID.Bankmain.POTIONSTORE_ITEMS);
+					menu.setParam0(idx);
+				}
 			}
 		}
 	}
@@ -304,6 +320,7 @@ public class FarmBankTab
 		{
 			return;
 		}
+		final Holdings held = holdings.get();
 		lineByWidget.clear();
 		hideBankWidgets(itemContainer, itemWidgets);
 
@@ -354,7 +371,7 @@ public class FarmBankTab
 				{
 					break;
 				}
-				drawItem(widget, displayItem(line, bank), bank, line);
+				drawItem(widget, displayItem(line, bank, held), bank, held, line);
 				placeItem(widget, added++, height, PLANNED_ROW_SPACING);
 				texts.add(neededText(widget, line));
 			}
@@ -372,7 +389,7 @@ public class FarmBankTab
 				{
 					break;
 				}
-				drawItem(widget, id, bank, null);
+				drawItem(widget, id, bank, held, null);
 				placeItem(widget, added++, height, ITEM_VERTICAL_SPACING);
 			}
 			height = rowsEnd(height, added, ITEM_VERTICAL_SPACING);
@@ -425,26 +442,65 @@ public class FarmBankTab
 		return lines;
 	}
 
-	/** The variant the bank holds most of (e.g. which charge of a ring), or the first one if none. */
-	private static int displayItem(SupplyLine line, ItemContainer bank)
+	/** The variant the bank holds most of (e.g. which charge of a ring), then potion storage, else the first. */
+	private static int displayItem(SupplyLine line, ItemContainer bank, Holdings holdings)
 	{
-		int best = line.getItemIds()[0];
-		int bestCount = 0;
-		for (int id : line.getItemIds())
+		return displayItem(line.getItemIds(), bank::count, id -> storedCount(holdings, id));
+	}
+
+	/**
+	 * Prefers a banked variant so withdraw stays on the bank, then the variant potion storage holds most of.
+	 */
+	static int displayItem(int[] ids, IntUnaryOperator bankCount, IntUnaryOperator storedCount)
+	{
+		int best = ids[0];
+		int bestBank = 0;
+		int bestStored = 0;
+		for (int id : ids)
 		{
-			final int n = bank.count(id);
-			if (n > bestCount)
+			final int bank = bankCount.applyAsInt(id);
+			final int stored = storedCount.applyAsInt(id);
+			if (bestBank > 0)
+			{
+				if (bank > bestBank)
+				{
+					best = id;
+					bestBank = bank;
+				}
+			}
+			else if (bank > 0)
 			{
 				best = id;
-				bestCount = n;
+				bestBank = bank;
+				bestStored = stored;
+			}
+			else if (stored > bestStored)
+			{
+				best = id;
+				bestStored = stored;
 			}
 		}
 		return best;
 	}
 
-	private void drawItem(Widget widget, int itemId, ItemContainer bank, SupplyLine line)
+	/** Quantity shown on the tab: the bank count, otherwise what's in potion storage. */
+	static int shownQty(int bankCount, int stored)
 	{
-		final int qty = bank.count(itemId);
+		return bankCount > 0 ? bankCount : Math.max(0, stored);
+	}
+
+	static int storedCount(Holdings holdings, int itemId)
+	{
+		if (holdings == null)
+		{
+			return 0;
+		}
+		return holdings.in(Holdings.Source.POTION_STORAGE).getOrDefault(itemId, 0);
+	}
+
+	private void drawItem(Widget widget, int itemId, ItemContainer bank, Holdings holdings, SupplyLine line)
+	{
+		final int qty = shownQty(bank.count(itemId), storedCount(holdings, itemId));
 		final ItemComposition def = client.getItemDefinition(itemId);
 		widget.setItemId(itemId);
 		widget.setItemQuantity(qty);
@@ -463,7 +519,7 @@ public class FarmBankTab
 		}
 		else if (qty == 0)
 		{
-			// Not in the bank: a faded stand-in that explains where it is
+			// Not in the bank or potion storage: a faded stand-in that explains where it is
 			widget.setOpacity(FADED);
 			widget.setItemQuantity(0);
 			widget.setItemQuantityMode(ItemQuantityMode.NEVER);

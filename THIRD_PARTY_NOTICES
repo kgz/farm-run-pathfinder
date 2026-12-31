@@ -49,11 +49,13 @@ Quest Helper
 ------------
 Source: https://github.com/Zoinkwiz/quest-helper
 Used in: src/main/java/com/farmrunpathfinder/bank/FarmBankTab.java,
-         src/main/java/com/farmrunpathfinder/bank/FarmBankTabButton.java
+         src/main/java/com/farmrunpathfinder/bank/FarmBankTabButton.java,
+         src/main/java/com/farmrunpathfinder/supply/PotionStore.java
 
 The generated bank tab is adapted from Quest Helper's QuestBankTab and
 QuestBankTabInterface (bank title button, "searching" state hooks, widget
-layout, withdraw menu fix and scrollbar update).
+layout, withdraw menu fix and scrollbar update). Potion-store widget index
+and click widgets follow Quest Helper's PotionStorage.
 
 Copyright (c) 2020, Zoinkwiz
 All rights reserved.
