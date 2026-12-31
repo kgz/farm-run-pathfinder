@@ -177,6 +177,8 @@ public class RunSessionTest
 			PatchState.HARVESTABLE, 4, 7, 0, 0, 0, PatchPrediction.Source.THIS_PLUGIN);
 		assertEquals(4, PatchGuide.expectedHarvest(Patch.CATHERBY_FRUIT_TREE, StepAdvisor.Action.PICK, fruit));
 		assertEquals(6, PatchGuide.expectedHarvest(Patch.CATHERBY_FRUIT_TREE, StepAdvisor.Action.CHECK_HEALTH, null));
+		assertEquals(0, PatchGuide.expectedHarvest(Patch.CATHERBY_FRUIT_TREE, StepAdvisor.Action.PICK, fruit, true));
+		assertEquals(0, PatchGuide.expectedHarvest(Patch.CATHERBY_FRUIT_TREE, StepAdvisor.Action.CHECK_HEALTH, null, true));
 		assertEquals(8, PatchGuide.expectedHarvest(Patch.CATHERBY_HERB, StepAdvisor.Action.PICK, null));
 		assertEquals(0, PatchGuide.expectedHarvest(Patch.CATHERBY_HERB, StepAdvisor.Action.PLANT, null));
 		assertEquals(0, PatchGuide.expectedHarvest(Patch.TAVERLEY_TREE, StepAdvisor.Action.CHECK_HEALTH, null));

@@ -18,13 +18,13 @@ public class StepAdvisorTest
 	private static StepAdvisor.PatchGoal herb(boolean composted)
 	{
 		return new StepAdvisor.PatchGoal(Patch.CATHERBY_HERB, Crop.RANARR, "Ranarr seed", Compost.ULTRACOMPOST,
-			false, null, false, composted, false, true);
+			false, null, false, composted, false, true, false);
 	}
 
 	private static StepAdvisor.PatchGoal tree(boolean payToClear, boolean paid)
 	{
 		return new StepAdvisor.PatchGoal(Patch.TAVERLEY_TREE, Crop.MAGIC, "Magic sapling", Compost.NONE,
-			true, "25 x Coconut (noted is fine)", payToClear, false, paid, true);
+			true, "25 x Coconut (noted is fine)", payToClear, false, paid, true, false);
 	}
 
 	private static StepAdvisor.Action action(StepAdvisor.PatchGoal goal, PatchPrediction live)
@@ -52,7 +52,7 @@ public class StepAdvisorTest
 		assertEquals(StepAdvisor.Action.COMPOST, action(herb(false), live(p, Crop.RANARR, PatchState.GROWING, 0)));
 		// Already growing before this run: nothing to do
 		final StepAdvisor.PatchGoal alreadyGrowing = new StepAdvisor.PatchGoal(p, Crop.RANARR, "Ranarr seed",
-			Compost.ULTRACOMPOST, false, null, false, false, false, false);
+			Compost.ULTRACOMPOST, false, null, false, false, false, false, false);
 		assertEquals(StepAdvisor.Action.DONE, action(alreadyGrowing, live(p, Crop.RANARR, PatchState.GROWING, 1)));
 	}
 
@@ -76,9 +76,30 @@ public class StepAdvisorTest
 	{
 		final Patch p = Patch.CATHERBY_FRUIT_TREE;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.PALM, "Palm sapling", Compost.NONE, true,
-			"15 x Papaya fruit", true, false, false, true);
+			"15 x Papaya fruit", true, false, false, true, false);
 		assertEquals(StepAdvisor.Action.PICK, action(goal, live(p, Crop.PALM, PatchState.HARVESTABLE, 6)));
 		assertEquals(StepAdvisor.Action.PAY_TO_CLEAR, action(goal, live(p, Crop.PALM, PatchState.HARVESTABLE, 0)));
+	}
+
+	@Test
+	public void skipPickingFruitClearsWithFruitLeft()
+	{
+		final Patch p = Patch.CATHERBY_FRUIT_TREE;
+		final PatchPrediction fruitLeft = live(p, Crop.PALM, PatchState.HARVESTABLE, 6);
+		final StepAdvisor.PatchGoal paid = new StepAdvisor.PatchGoal(p, Crop.PALM, "Palm sapling", Compost.NONE, true,
+			"15 x Papaya fruit", true, false, false, true, true);
+		assertEquals(StepAdvisor.Action.PAY_TO_CLEAR, action(paid, fruitLeft));
+		final StepAdvisor.PatchGoal chop = new StepAdvisor.PatchGoal(p, Crop.PALM, "Palm sapling", Compost.NONE, true,
+			"15 x Papaya fruit", false, false, false, true, true);
+		assertEquals(StepAdvisor.Action.CHOP, action(chop, fruitLeft));
+		assertEquals("Fruit tree: palm, clear and plant palm",
+			StepAdvisor.objectives(p, fruitLeft, Crop.PALM, true));
+
+		final Patch calquat = Patch.TAI_BWO_WANNAI_CALQUAT;
+		final StepAdvisor.PatchGoal calquatGoal = new StepAdvisor.PatchGoal(calquat, Crop.CALQUAT, "Calquat sapling",
+			Compost.NONE, true, "8 x Poison ivy berries (noted is fine)", true, false, false, true, true);
+		assertEquals(StepAdvisor.Action.PAY_TO_CLEAR,
+			action(calquatGoal, live(calquat, Crop.CALQUAT, PatchState.HARVESTABLE, 6)));
 	}
 
 	@Test
@@ -86,7 +107,7 @@ public class StepAdvisorTest
 	{
 		final Patch p = Patch.FARMING_GUILD_CELASTRUS;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.CELASTRUS, "Celastrus sapling",
-			Compost.ULTRACOMPOST, true, "8 x Potato cactus (noted is fine)", false, false, false, true);
+			Compost.ULTRACOMPOST, true, "8 x Potato cactus (noted is fine)", false, false, false, true, false);
 		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
 			action(goal, live(p, Crop.CELASTRUS, PatchState.CHECK_HEALTH, 5)));
 		assertEquals("Pick the celastrus bark (3 left)",
@@ -94,6 +115,10 @@ public class StepAdvisorTest
 		assertEquals(StepAdvisor.Action.PICK, action(goal, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 3)));
 		assertEquals(StepAdvisor.Action.CHOP, action(goal, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 0)));
 		assertEquals(StepAdvisor.Action.DIG_STUMP, action(goal, live(p, Crop.CELASTRUS, PatchState.STUMP, 0)));
+
+		final StepAdvisor.PatchGoal skipFruit = new StepAdvisor.PatchGoal(p, Crop.CELASTRUS, "Celastrus sapling",
+			Compost.ULTRACOMPOST, true, "8 x Potato cactus (noted is fine)", false, false, false, true, true);
+		assertEquals(StepAdvisor.Action.PICK, action(skipFruit, live(p, Crop.CELASTRUS, PatchState.HARVESTABLE, 3)));
 	}
 
 	@Test
@@ -101,7 +126,7 @@ public class StepAdvisorTest
 	{
 		final Patch p = Patch.FARMING_GUILD_REDWOOD;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.REDWOOD, "Redwood sapling",
-			Compost.NONE, true, "6 x Dragonfruit (noted is fine)", false, false, false, true);
+			Compost.NONE, true, "6 x Dragonfruit (noted is fine)", false, false, false, true, false);
 		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
 			action(goal, live(p, Crop.REDWOOD, PatchState.CHECK_HEALTH, 10)));
 		assertEquals("Ask Alexandra to clear the redwood (2,000 coins)",
@@ -137,7 +162,7 @@ public class StepAdvisorTest
 	public void noPaymentForATreeThatWasAlreadyGrowing()
 	{
 		final StepAdvisor.PatchGoal alreadyGrowing = new StepAdvisor.PatchGoal(Patch.TAVERLEY_TREE, Crop.MAGIC,
-			"Magic sapling", Compost.NONE, true, "25 x Coconut", false, false, false, false);
+			"Magic sapling", Compost.NONE, true, "25 x Coconut", false, false, false, false, false);
 		assertEquals(StepAdvisor.Action.DONE,
 			action(alreadyGrowing, live(Patch.TAVERLEY_TREE, Crop.MAGIC, PatchState.GROWING, 3)));
 		assertEquals(StepAdvisor.Action.PAY,

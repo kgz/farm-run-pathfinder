@@ -57,7 +57,7 @@ public class HesporiAnimaTest
 	{
 		final Patch p = Patch.FARMING_GUILD_HESPORI;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.HESPORI, "Hespori seed", Compost.NONE,
-			false, "", false, false, false, true);
+			false, "", false, false, false, true, false);
 		assertEquals(StepAdvisor.Action.KILL,
 			StepAdvisor.advise(goal, live(p, Crop.HESPORI, PatchState.HARVESTABLE)).getAction());
 		assertEquals("Hespori: kill the Hespori, harvest and plant hespori",

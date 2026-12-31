@@ -107,13 +107,17 @@ public class SpecialPatchesTest
 	{
 		final Patch p = Patch.AL_KHARID_CACTUS;
 		final StepAdvisor.PatchGoal goal = new StepAdvisor.PatchGoal(p, Crop.CACTUS, "Cactus seed", Compost.ULTRACOMPOST,
-			true, "6 x Cadava berries (noted is fine)", false, false, false, true);
+			true, "6 x Cadava berries (noted is fine)", false, false, false, true, false);
 		assertEquals(StepAdvisor.Action.CHECK_HEALTH,
 			StepAdvisor.advise(goal, live(p, Crop.CACTUS, PatchState.CHECK_HEALTH, 7)).getAction());
 		assertEquals("Check the health of the cactus (replanting: Cactus seed)",
 			StepAdvisor.advise(goal, live(p, Crop.CACTUS, PatchState.CHECK_HEALTH, 7)).getText());
 		assertEquals(StepAdvisor.Action.PICK,
 			StepAdvisor.advise(goal, live(p, Crop.CACTUS, PatchState.HARVESTABLE, 3)).getAction());
+		final StepAdvisor.PatchGoal skipFruit = new StepAdvisor.PatchGoal(p, Crop.CACTUS, "Cactus seed", Compost.ULTRACOMPOST,
+			true, "6 x Cadava berries (noted is fine)", false, false, false, true, true);
+		assertEquals(StepAdvisor.Action.PICK,
+			StepAdvisor.advise(skipFruit, live(p, Crop.CACTUS, PatchState.HARVESTABLE, 3)).getAction());
 		assertEquals(StepAdvisor.Action.CLEAR_DEAD,
 			StepAdvisor.advise(goal, live(p, Crop.CACTUS, PatchState.HARVESTABLE, 0)).getAction());
 		assertEquals("Cactus: check health of cactus, pick, clear and plant cactus",

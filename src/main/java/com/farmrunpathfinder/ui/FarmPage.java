@@ -307,6 +307,9 @@ class FarmPage extends SetupPanel
 					}
 				})));
 		}
+		s.addContent(checkBox("Skip picking fruit", config.isSkipPickFruit(), true,
+			"Picking does not roll Tangleroot; the gardener can clear with fruit still on the tree",
+			on -> saveRun(() -> config.setSkipPickFruit(on))));
 		return s;
 	}
 

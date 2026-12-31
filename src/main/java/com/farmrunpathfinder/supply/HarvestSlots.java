@@ -35,13 +35,20 @@ public final class HarvestSlots
 	public static int peak(int startSlots, Route route, List<Patch> patches,
 		Function<Patch, PatchPrediction> predictions, Map<Patch, Crop> plantings, Holdings holdings)
 	{
+		return peak(startSlots, route, patches, predictions, plantings, holdings, false);
+	}
+
+	public static int peak(int startSlots, Route route, List<Patch> patches,
+		Function<Patch, PatchPrediction> predictions, Map<Patch, Crop> plantings, Holdings holdings,
+		boolean skipPickFruit)
+	{
 		final boolean herbSack = holdings.countAny(SupplyItems.HERB_SACKS) > 0;
 		int occupied = startSlots;
 		int peak = startSlots;
 		for (Patch patch : inRouteOrder(route, patches))
 		{
 			final PatchPrediction live = predictions.apply(patch);
-			peak = Math.max(peak, occupied + harvestTake(patch, live, herbSack));
+			peak = Math.max(peak, occupied + harvestTake(patch, live, herbSack, skipPickFruit));
 			final Crop crop = plantings.get(patch);
 			if (crop != null && !crop.isSeed() && plantsThisRun(live))
 			{
@@ -54,7 +61,16 @@ public final class HarvestSlots
 	/** Slots the next harvest here will take. Cactus spines and potato cacti do not stack. */
 	public static int harvestTake(Patch patch, PatchPrediction live, boolean herbSack)
 	{
+		return harvestTake(patch, live, herbSack, false);
+	}
+
+	public static int harvestTake(Patch patch, PatchPrediction live, boolean herbSack, boolean skipPickFruit)
+	{
 		if (!harvestsNow(patch, live))
+		{
+			return 0;
+		}
+		if (skipPickFruit && patch.getType().bearsFruit())
 		{
 			return 0;
 		}

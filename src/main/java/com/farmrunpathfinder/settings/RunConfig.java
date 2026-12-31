@@ -66,6 +66,8 @@ public class RunConfig
 	/** Run types where the gardener is paid 200 coins to clear a grown tree instead of chopping it. */
 	private Set<PatchType> payToClear = EnumSet.of(PatchType.TREE, PatchType.FRUIT_TREE,
 		PatchType.HARDWOOD, PatchType.CALQUAT);
+	/** Clear fruit trees and calquats with fruit still on them; Tangleroot rolls on check-health, not picking. */
+	private boolean skipPickFruit = false;
 	/** Set once hardwoods and calquats have joined {@link #payToClear}; null in saves from before them. */
 	private Boolean specialTreesClearing;
 	private Map<PatchType, Compost> compost = defaultCompost();

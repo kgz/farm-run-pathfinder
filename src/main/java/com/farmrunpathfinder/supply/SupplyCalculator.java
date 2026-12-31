@@ -600,7 +600,7 @@ public final class SupplyCalculator
 		{
 			slots += line.getSlots();
 		}
-		slots = HarvestSlots.peak(slots, route, patches, predictions, plantings, holdings);
+		slots = HarvestSlots.peak(slots, route, patches, predictions, plantings, holdings, config.isSkipPickFruit());
 		if (!holdings.isBankKnown())
 		{
 			warnings.add("Open your bank once so its contents can be counted.");
