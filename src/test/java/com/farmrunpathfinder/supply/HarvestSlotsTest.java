@@ -113,4 +113,22 @@ public class HarvestSlotsTest
 		assertEquals(8 + SupplyCalculator.HERBS_PER_PATCH, HarvestSlots.peak(8, route(Location.CATHERBY), patches,
 			NEVER_SEEN, Collections.emptyMap(), Holdings.EMPTY));
 	}
+
+	@Test
+	public void skippingFruitDoesNotReserveFruitSlots()
+	{
+		final PatchPrediction fruit = harvestable(Patch.CATHERBY_FRUIT_TREE, Crop.PALM, 6);
+		assertEquals(6, HarvestSlots.harvestTake(Patch.CATHERBY_FRUIT_TREE, fruit, false));
+		assertEquals(0, HarvestSlots.harvestTake(Patch.CATHERBY_FRUIT_TREE, fruit, false, true));
+		assertEquals(SupplyCalculator.FRUIT_PER_TREE,
+			HarvestSlots.harvestTake(Patch.CATHERBY_FRUIT_TREE, grown(Patch.CATHERBY_FRUIT_TREE, Crop.PALM), false));
+		assertEquals(0, HarvestSlots.harvestTake(Patch.CATHERBY_FRUIT_TREE,
+			grown(Patch.CATHERBY_FRUIT_TREE, Crop.PALM), false, true));
+		final PatchPrediction calquat = harvestable(Patch.TAI_BWO_WANNAI_CALQUAT, Crop.CALQUAT, 6);
+		assertEquals(0, HarvestSlots.harvestTake(Patch.TAI_BWO_WANNAI_CALQUAT, calquat, false, true));
+		final PatchPrediction bark = harvestable(Patch.FARMING_GUILD_CELASTRUS, Crop.CELASTRUS, 3);
+		assertEquals(3, HarvestSlots.harvestTake(Patch.FARMING_GUILD_CELASTRUS, bark, false, true));
+		assertEquals(HarvestSlots.CACTUS_PER_PATCH,
+			HarvestSlots.harvestTake(Patch.AL_KHARID_CACTUS, harvestable(Patch.AL_KHARID_CACTUS, Crop.CACTUS, 3), false, true));
+	}
 }

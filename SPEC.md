@@ -206,7 +206,7 @@ Guam 9, Marrentill 14, Tarromin 19, Harralander 26, Ranarr 32, Toadflax 38, Irit
 - **Gardeners accept noted payment** (wiki). Noted payment = 1 slot per item type.
 - Payment must be **in the inventory** (not leprechaun storage — **UNVERIFIED**, assume inventory).
 - **Clearing:** a grown tree/fruit tree must be cleared before replanting. If **pay to clear** is on, the gardener removes it for **200 coins** (wiki). If it's off, the plan is **chop the tree, then dig up the stump with a spade** — this needs an axe and produces logs/roots (see 11.4, 11.5).
-- **Fruit trees:** always pick the fruit **before** clearing (paying to clear destroys any fruit left on the tree).
+- **Fruit trees:** pick the fruit **before** clearing unless **Skip picking fruit** is on (Tangleroot rolls on check-health, and the gardener can clear with fruit still on the tree). Paying to clear destroys any fruit left. Celastrus bark and cactus spines are still picked first.
 - **Trees need check-health** before they can be cleared/replanted.
 - **Falador Park tree** with Elite Falador diary: free protection — never count a payment there.
 - **Compost:** compost −50%, supercompost −80%, ultracompost −90% disease chance; herbs get +1/+2/+3 harvest "lives". Bottomless bucket holds one type, up to 10,000 uses.

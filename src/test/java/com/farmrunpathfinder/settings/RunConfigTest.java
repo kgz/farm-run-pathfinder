@@ -43,6 +43,7 @@ public class RunConfigTest
 		final RunConfig config = new RunConfig().sanitise();
 		assertEquals(3, config.getEnabledTypes().size());
 		assertTrue(config.isPayWithNotes());
+		assertFalse(config.isSkipPickFruit());
 		assertTrue(config.isUseGroupStorage());
 		assertTrue(config.isUseSeedVault());
 		assertNull(config.getStartLocation());

@@ -404,7 +404,7 @@ class PatchGuide
 			: null;
 		return new StepAdvisor.PatchGoal(patch, crop, plantName, config.getCompost().get(patch.getType()),
 			protectionNeeded, payment, config.getPayToClear().contains(patch.getType()), p.composted, p.paid,
-			p.sawUnplanted);
+			p.sawUnplanted, config.isSkipPickFruit());
 	}
 
 	private Progress progress(Patch patch)
@@ -646,7 +646,8 @@ class PatchGuide
 		{
 			return "Open your herb sack so harvested herbs go in it";
 		}
-		final int expected = expectedHarvest(currentPatch, currentAction, patchTracker.predict(currentPatch));
+		final int expected = expectedHarvest(currentPatch, currentAction, patchTracker.predict(currentPatch),
+			settings.getRunConfig().isSkipPickFruit());
 		if (expected == 0)
 		{
 			return null;
@@ -668,6 +669,11 @@ class PatchGuide
 	/** Inventory slots the next harvest here will take, 0 if none. */
 	static int expectedHarvest(Patch patch, StepAdvisor.Action action, PatchPrediction live)
 	{
+		return expectedHarvest(patch, action, live, false);
+	}
+
+	static int expectedHarvest(Patch patch, StepAdvisor.Action action, PatchPrediction live, boolean skipPickFruit)
+	{
 		if (action != StepAdvisor.Action.PICK && action != StepAdvisor.Action.CHECK_HEALTH
 			&& action != StepAdvisor.Action.KILL)
 		{
@@ -678,7 +684,7 @@ class PatchGuide
 		{
 			return 0;
 		}
-		return HarvestSlots.harvestTake(patch, live, false);
+		return HarvestSlots.harvestTake(patch, live, false, skipPickFruit);
 	}
 
 	private boolean hesporiAlive()

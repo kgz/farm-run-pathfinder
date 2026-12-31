@@ -62,6 +62,7 @@ public final class StepAdvisor
 		boolean paid;
 		/** Seen empty, ready or dead during this run, so a growing crop was planted this run. */
 		boolean plantedThisRun;
+		boolean skipPickFruit;
 	}
 
 	private StepAdvisor()
@@ -115,7 +116,8 @@ public final class StepAdvisor
 				{
 					return new Advice(Action.PICK, "Pick the " + what);
 				}
-				if (patch.getType().harvestsBeforeClear() && live.getStage() > 0)
+				if (patch.getType().harvestsBeforeClear() && live.getStage() > 0
+					&& !(goal.isSkipPickFruit() && patch.getType().bearsFruit()))
 				{
 					return new Advice(Action.PICK, "Pick the " + what
 						+ (patch.getType() == PatchType.CELASTRUS ? " bark (" : " fruit (")
@@ -167,6 +169,11 @@ public final class StepAdvisor
 	 */
 	public static String objectives(Patch patch, PatchPrediction live, Crop plant)
 	{
+		return objectives(patch, live, plant, false);
+	}
+
+	public static String objectives(Patch patch, PatchPrediction live, Crop plant, boolean skipPickFruit)
+	{
 		final List<String> steps = new ArrayList<>();
 		final boolean tree = patch.getType().isHealthChecked();
 		final boolean cactus = patch.getType() == PatchType.CACTUS;
@@ -209,7 +216,9 @@ public final class StepAdvisor
 					}
 					else if (patch.getType().harvestsBeforeClear())
 					{
-						steps.add((live.getStage() > 0 ? "pick " : "") + what);
+						final boolean pick = live.getStage() > 0
+							&& !(skipPickFruit && patch.getType().bearsFruit());
+						steps.add((pick ? "pick " : "") + what);
 						steps.add("clear");
 					}
 					else
