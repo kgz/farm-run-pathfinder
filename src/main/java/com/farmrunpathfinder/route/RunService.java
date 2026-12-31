@@ -215,9 +215,9 @@ public class RunService
 		}
 		// Hespori is its own inventory: bank, take combat gear, kill, maybe the anima patch, then bank for the rest
 		if (SupplyCalculator.hesporiFight(selection.getPatches(), patchTracker::predict) && route.getStops().size() > 1
-			&& hesporiAt(route) >= 0)
+			&& HesporiPacker.hesporiAt(route) >= 0)
 		{
-			final Banked split = hesporiSplit(config, access, holdings, selection, route, bankStops);
+			final Banked split = hesporiSplit(config, access, holdings, selection, route);
 			route = split.route;
 			supplies = split.first;
 			bankStops.clear();
@@ -339,25 +339,11 @@ public class RunService
 	private Banked bankStops(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
 		Route route)
 	{
-		final PohSetup poh = settings.getAccount().getPoh();
 		final List<RouteStop> stops = route.getStops();
 		final Map<Long, Integer> slots = new HashMap<>();
 		final BankPlanner.Slots slotsOf = (a, b) -> slots.computeIfAbsent((long) a * 1000 + b,
 			k -> part(config, access, holdings, selection, stops.subList(a, b), route).getSlots());
-		final BankTeleport teleport = BankTeleport.best(access, holdings);
-		final BiFunction<Location, Location, Double> chainSaving = (from, to) -> RoutePlanner.chainSaving(from, to,
-			config, access, holdings, poh, timings.learned());
-		final Function<Location, RouteStop> fromAnywhere = to -> RoutePlanner.fromAnywhere(to, config, access,
-			holdings, poh, timings.learned());
-		BankPlanner.Result result = BankPlanner.place(route, slotsOf, SupplyCalculator.INVENTORY_SLOTS, teleport,
-			chainSaving, fromAnywhere, guildBanking(config) ? guild(config, access, holdings, selection, route, poh) : null);
-		if (result == null && guildBanking(config))
-		{
-			// No way to bank at the guild before every part that needs its vault (an item that doesn't fit): bank
-			// wherever is quickest, and the vault's seeds are fetched by hand as before
-			result = BankPlanner.place(route, slotsOf, SupplyCalculator.INVENTORY_SLOTS, teleport, chainSaving,
-				fromAnywhere);
-		}
+		final BankPlanner.Result result = placeBanks(config, access, holdings, selection, route, slotsOf);
 		if (result == null || result.getVisits().isEmpty())
 		{
 			return null;
@@ -405,6 +391,27 @@ public class RunService
 			first.getSlots(), Collections.unmodifiableMap(plantings), first.getStaffSwaps()), bankStops);
 	}
 
+	private BankPlanner.Result placeBanks(RunConfig config, AccessSnapshot access, Holdings holdings,
+		RunSelection selection, Route route, BankPlanner.Slots slotsOf)
+	{
+		final PohSetup poh = settings.getAccount().getPoh();
+		final BankTeleport teleport = BankTeleport.best(access, holdings);
+		final BiFunction<Location, Location, Double> chainSaving = (from, to) -> RoutePlanner.chainSaving(from, to,
+			config, access, holdings, poh, timings.learned());
+		final Function<Location, RouteStop> fromAnywhere = to -> RoutePlanner.fromAnywhere(to, config, access,
+			holdings, poh, timings.learned());
+		BankPlanner.Result result = BankPlanner.place(route, slotsOf, SupplyCalculator.INVENTORY_SLOTS, teleport,
+			chainSaving, fromAnywhere, guildBanking(config) ? guild(config, access, holdings, selection, route, poh) : null);
+		if (result == null && guildBanking(config))
+		{
+			// No way to bank at the guild before every part that needs its vault (an item that doesn't fit): bank
+			// wherever is quickest, and the vault's seeds are fetched by hand as before
+			result = BankPlanner.place(route, slotsOf, SupplyCalculator.INVENTORY_SLOTS, teleport, chainSaving,
+				fromAnywhere);
+		}
+		return result;
+	}
+
 	/**
 	 * Seaweed first: the start inventory is only the dive, then the island chest restocks for the rest of the run.
 	 */
@@ -441,94 +448,64 @@ public class RunService
 			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), banks);
 	}
 
-	private static int hesporiAt(Route route)
-	{
-		final List<RouteStop> stops = route.getStops();
-		for (int i = 0; i < stops.size(); i++)
-		{
-			if (stops.get(i).getLocation() == Location.HESPORI)
-			{
-				return i;
-			}
-		}
-		return -1;
-	}
-
 	/**
-	 * Bank before Hespori for combat gear, and after it if farm stops remain. Existing bank visits stay unless they
-	 * already sit on those cuts.
+	 * Bank before Hespori for combat gear, and after it if farm stops remain. Farm stretches are packed again
+	 * without the combat kit, so cuts from packing Hespori with farm stops do not stay.
 	 */
 	private Banked hesporiSplit(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
-		Route route, List<BankStop> existing)
+		Route route)
 	{
-		final List<RouteStop> stops = route.getStops();
-		final int hespori = hesporiAt(route);
-		final Map<Integer, BankStop> byAfter = new HashMap<>();
-		for (BankStop bank : existing)
-		{
-			byAfter.put(bank.getAfterStop(), bank);
-		}
-		if (hespori > 0)
-		{
-			byAfter.putIfAbsent(hespori - 1, hesporiBank(hespori - 1, stops.get(hespori - 1).getLocation(), access,
-				holdings));
-		}
-		if (hespori < stops.size() - 1)
-		{
-			byAfter.putIfAbsent(hespori, hesporiBank(hespori, Location.HESPORI, access, holdings));
-		}
-		final List<Integer> cuts = new ArrayList<>(byAfter.keySet());
-		Collections.sort(cuts);
+		final List<RouteStop> original = route.getStops();
+		final boolean diveFirst = original.get(0).getLocation() == Location.FOSSIL_ISLAND_UNDERWATER;
+		final Map<Long, Integer> slots = new HashMap<>();
+		final BankPlanner.Slots farmSlots = (a, b) -> slots.computeIfAbsent((long) a * 1000 + b,
+			k -> part(config, access, holdings, selection, original.subList(a, b), route).getSlots());
+		final PohSetup poh = settings.getAccount().getPoh();
+		final BankTeleport teleport = BankTeleport.best(access, holdings);
+		final BiFunction<Location, Location, Double> chainSaving = (from, to) -> RoutePlanner.chainSaving(from, to,
+			config, access, holdings, poh, timings.learned());
+		final Function<Location, RouteStop> fromAnywhere = to -> RoutePlanner.fromAnywhere(to, config, access,
+			holdings, poh, timings.learned());
+		final HesporiPacker.Packed packed = HesporiPacker.pack(route, farmSlots, SupplyCalculator.INVENTORY_SLOTS,
+			teleport, chainSaving, fromAnywhere,
+			guildBanking(config) ? guild(config, access, holdings, selection, route, poh) : null, diveFirst);
+		final Route packedRoute = packed.getRoute();
+		final List<RouteStop> stops = packedRoute.getStops();
+		final List<BankPlanner.Visit> visits = packed.getVisits();
 		final List<SupplyPlan> parts = new ArrayList<>();
-		Holdings left = holdings;
 		int start = 0;
-		for (int i = 0; i <= cuts.size(); i++)
+		Holdings left = holdings;
+		for (int i = 0; i <= visits.size(); i++)
 		{
-			final int end = i < cuts.size() ? cuts.get(i) + 1 : stops.size();
-			SupplyPlan part = part(config, access, left, selection, stops.subList(start, end), route);
-			if (i < cuts.size())
+			final int end = i < visits.size() ? visits.get(i).getAfterStop() + 1 : stops.size();
+			SupplyPlan part = part(config, access, left, selection, stops.subList(start, end), packedRoute);
+			if (i < visits.size() && visits.get(i).getTeleport() != null)
 			{
-				part = withVisitItem(part, byAfter.get(cuts.get(i)), left);
+				part = withTeleport(part, visits.get(i).getTeleport(), left);
+			}
+			if (i < visits.size() && visits.get(i).getTrip() != null)
+			{
+				part = withTrip(part, visits.get(i).getTrip(), left);
 			}
 			parts.add(part);
 			left = part.leftAfter(left);
 			start = end;
 		}
-		final List<BankStop> filled = new ArrayList<>();
-		for (int i = 0; i < cuts.size(); i++)
+		final List<BankStop> bankStops = new ArrayList<>();
+		for (int i = 0; i < visits.size(); i++)
 		{
-			final BankStop old = byAfter.get(cuts.get(i));
-			filled.add(new BankStop(old.getAfterStop(), old.getLocation(), parts.get(i + 1), old.getTeleport(),
-				old.getTrip()));
+			final BankPlanner.Visit v = visits.get(i);
+			bankStops.add(new BankStop(v.getAfterStop(), v.getLocation(), parts.get(i + 1), v.getTeleport(), v.getTrip()));
 		}
-		final SupplyPlan first = parts.get(0);
 		final Map<Patch, Crop> plantings = new EnumMap<>(Patch.class);
 		for (SupplyPlan part : parts)
 		{
 			plantings.putAll(part.getPlantings());
 		}
-		return new Banked(route, new SupplyPlan(first.getLines(), first.getPatchCounts(), first.getNotDue(),
+		final SupplyPlan first = parts.get(0);
+		return new Banked(packedRoute, new SupplyPlan(first.getLines(), first.getPatchCounts(), first.getNotDue(),
 			first.getTravelPlan(), first.getWarnings(), first.getCoins(), first.getRuneSummary(), first.getSlots(),
-			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), filled);
-	}
-
-	private BankStop hesporiBank(int afterStop, Location location, AccessSnapshot access, Holdings holdings)
-	{
-		final BankTeleport teleport = TravelTimes.bankTiles(location) == null ? BankTeleport.best(access, holdings) : null;
-		return new BankStop(afterStop, location, SupplyPlan.EMPTY, teleport);
-	}
-
-	private static SupplyPlan withVisitItem(SupplyPlan part, BankStop bank, Holdings holdings)
-	{
-		if (bank.getTeleport() != null)
-		{
-			return withTeleport(part, bank.getTeleport(), holdings);
-		}
-		if (bank.getTrip() != null)
-		{
-			return withTrip(part, bank.getTrip(), holdings);
-		}
-		return part;
+			Collections.unmodifiableMap(plantings), first.getStaffSwaps()), bankStops);
 	}
 
 	/** The supplies for some of the route's stops on their own. */
