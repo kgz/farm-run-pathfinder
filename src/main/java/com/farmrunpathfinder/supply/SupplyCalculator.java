@@ -372,6 +372,18 @@ public final class SupplyCalculator
 			extras.add(new Wearable(Wearable.MAGIC_SECATEURS, TravelItem.WearSlot.WEAPON, 1, 1,
 				wornAny(holdings, SupplyItems.MAGIC_SECATEURS)));
 		}
+		// Herb yield needs the cape worn. Travel capes only save a slot, and the cloak works from the inventory.
+		final boolean herbHarvest = config.isRecommendEquipmentBoosts() && harvestsHerbs(patches, predictions);
+		final TravelItem yieldCape = herbHarvest ? herbYieldCape(holdings) : null;
+		if (yieldCape != null)
+		{
+			extras.add(new Wearable(yieldCape, TravelItem.WearSlot.CAPE, Wearable.SLOT + 1, 0,
+				wornAny(holdings, yieldCape.getItemIds())));
+		}
+		else if (herbHarvest && holdings.count(ItemID.SKILLCAPE_MAX_ARDY) > 0)
+		{
+			warnings.add("A Farming cape or uncombined Max cape is needed for the herb harvest bonus");
+		}
 		final Map<TravelItem.WearSlot, Object> wear = toWear(travelItems.keySet(), extras, config.getOutfit(), holdings);
 		// More than one staff, swapped on the way, when that frees an inventory slot (issue #7)
 		final Map<TravelItem.WearSlot, Object> noStaff = new EnumMap<>(wear);
@@ -541,6 +553,19 @@ public final class SupplyCalculator
 				: (herbs == boosted ? "+10% herb yield" : "+10% yield") + "; in the inventory, as the " + takenBy + " takes the weapon slot",
 				wearSecateurs ? 0 : 1, SupplyItems.MAGIC_SECATEURS), RUN_OPTIONS);
 			lines.add(wearSecateurs ? secateurs.worn() : secateurs);
+		}
+		if (yieldCape != null && !travelItems.containsKey(yieldCape))
+		{
+			final boolean wearYield = yieldCape.equals(wear.get(TravelItem.WearSlot.CAPE));
+			final Object cape = wear.get(TravelItem.WearSlot.CAPE);
+			final String takenBy = config.getOutfit() == Outfit.GRACEFUL ? "Graceful cape"
+				: cape == Wearable.DIVING_APPARATUS ? "diving apparatus"
+				: cape instanceof Integer ? itemName.apply((Integer) cape).toLowerCase() : "another cape";
+			final SupplyLine capeLine = changeIn(line(SupplyLine.Group.OPTIONAL, yieldCape.getDisplayName(), 1, holdings,
+				carried, wearYield ? "+5% herb harvest. Wear it: the bonus only works worn"
+					: "+5% herb harvest; in the inventory, as the " + takenBy + " takes the cape slot",
+				wearYield ? 0 : 1, yieldCape.getItemIds()), RUN_OPTIONS);
+			lines.add(wearYield ? capeLine.worn() : capeLine);
 		}
 		if (config.getOutfit() != Outfit.NONE)
 		{
@@ -1307,6 +1332,32 @@ public final class SupplyCalculator
 		final SupplyLine line = line(SupplyLine.Group.TOOLS, name, 1, holdings, carried,
 			worn ? "Wear it: no inventory slot" : "Hespori", worn ? 0 : 1, ids);
 		lines.add(worn ? line.worn() : line);
+	}
+
+	/** Uncombined Max cape if owned, otherwise a Farming cape. Combined max capes give no herb bonus. */
+	static TravelItem herbYieldCape(Holdings holdings)
+	{
+		if (holdings.countAny(TravelItem.MAX_CAPE.getItemIds()) > 0)
+		{
+			return TravelItem.MAX_CAPE;
+		}
+		if (holdings.countAny(TravelItem.FARMING_CAPE.getItemIds()) > 0)
+		{
+			return TravelItem.FARMING_CAPE;
+		}
+		return null;
+	}
+
+	static boolean harvestsHerbs(List<Patch> patches, Function<Patch, PatchPrediction> predictions)
+	{
+		for (Patch patch : patches)
+		{
+			if (patch.getType() == PatchType.HERB && HarvestSlots.harvestsNow(patch, predictions.apply(patch)))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** A grown tree or its stump must be cleared before replanting; unknown patches are assumed grown. */

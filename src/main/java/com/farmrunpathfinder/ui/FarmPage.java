@@ -484,8 +484,8 @@ class FarmPage extends SetupPanel
 		s.addContent(label("Outfit"));
 		s.addContent(combo(enumChoices(Outfit.values()), config.getOutfit(), o -> saveRun(() -> config.setOutfit(o))));
 		s.addContent(checkBox("Suggest yield boosts", config.isRecommendEquipmentBoosts(), true,
-			"Magic secateurs (+10% herb, allotment and hops yield) as an optional item; worn when nothing else needs "
-				+ "the weapon slot",
+			"Magic secateurs (+10% herb, allotment and hops yield) and a Farming cape or uncombined Max cape "
+				+ "(+5% herb harvest, worn) as optional items",
 			on -> saveRun(() -> config.setRecommendEquipmentBoosts(on))));
 		return s;
 	}

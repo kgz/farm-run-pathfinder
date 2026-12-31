@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import com.farmrunpathfinder.access.AccessSnapshot;
 import com.farmrunpathfinder.data.AchievementDiary;
 import com.farmrunpathfinder.data.Crop;
+import com.farmrunpathfinder.data.Location;
 import com.farmrunpathfinder.data.Patch;
 import com.farmrunpathfinder.data.PatchState;
 import com.farmrunpathfinder.data.PatchType;
@@ -15,6 +16,7 @@ import com.farmrunpathfinder.data.SupplyItems;
 import com.farmrunpathfinder.data.Unlock;
 import com.farmrunpathfinder.data.travel.Rune;
 import com.farmrunpathfinder.data.travel.TravelItem;
+import com.farmrunpathfinder.data.travel.TravelMethod;
 import com.farmrunpathfinder.route.Departure;
 import com.farmrunpathfinder.route.Route;
 import com.farmrunpathfinder.route.RoutePlanner;
@@ -23,6 +25,7 @@ import com.farmrunpathfinder.route.RunSelector;
 import com.farmrunpathfinder.settings.Compost;
 import com.farmrunpathfinder.settings.Outfit;
 import com.farmrunpathfinder.settings.PohSetup;
+import com.farmrunpathfinder.settings.RouteMode;
 import com.farmrunpathfinder.settings.RunConfig;
 import com.farmrunpathfinder.tracking.PatchPrediction;
 import java.util.ArrayList;
@@ -56,6 +59,20 @@ public class SupplyCalculatorTest
 		final RunConfig config = new RunConfig();
 		config.setEnabledTypes(EnumSet.of(type));
 		return config.sanitise();
+	}
+
+	private static RunConfig onlyPatches(PatchType type, Patch... keep)
+	{
+		final RunConfig config = onlyType(type);
+		final Set<Patch> kept = new HashSet<>(java.util.Arrays.asList(keep));
+		for (Patch patch : Patch.values())
+		{
+			if (!kept.contains(patch))
+			{
+				config.getDisabledPatches().add(patch);
+			}
+		}
+		return config;
 	}
 
 	private static SupplyPlan plan(RunConfig config, AccessSnapshot access, Holdings holdings,
@@ -764,5 +781,175 @@ public class SupplyCalculatorTest
 			assertEquals(slots[i], SupplyCalculator.compostLines(compost, holdings, holdings.carriedOnly(),
 				new ArrayList<>()).get(0).getSlots());
 		}
+	}
+
+	@Test
+	public void ardougneThenFarmingGuildWearsTheYieldCapeAndCarriesTheCloak()
+	{
+		final RunConfig config = onlyPatches(PatchType.HERB, Patch.ARDOUGNE_HERB, Patch.FARMING_GUILD_HERB);
+		config.setRouteMode(RouteMode.META);
+		config.setStartLocation(Location.ARDOUGNE_FARM);
+		config.getTravel().put(Location.ARDOUGNE_FARM, TravelMethod.ARDOUGNE_CLOAK_FARM);
+		config.getTravel().put(Location.FARMING_GUILD, TravelMethod.MAX_CAPE_FARMING_GUILD);
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.ARDY_CAPE_ELITE, 1);
+		bank.put(ItemID.SKILLCAPE_MAX, 1);
+		final SupplyPlan plan = plan(config, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertEquals(Location.ARDOUGNE_FARM, RoutePlanner.plan(
+			java.util.Arrays.asList(Patch.ARDOUGNE_HERB, Patch.FARMING_GUILD_HERB), config, AccessSnapshot.UNKNOWN,
+			holdings(bank, Collections.emptySet()), new PohSetup()).getStops().get(0).getLocation());
+		final SupplyLine cape = find(plan, "Max cape");
+		assertNotNull(cape);
+		assertTrue(cape.isWear());
+		assertEquals(0, cape.getSlots());
+		final SupplyLine cloak = find(plan, TravelItem.ARDOUGNE_CLOAK.getDisplayName());
+		assertNotNull(cloak);
+		assertFalse(cloak.isWear());
+		assertEquals(1, cloak.getSlots());
+
+		bank.remove(ItemID.SKILLCAPE_MAX);
+		bank.put(ItemID.SKILLCAPE_FARMING, 1);
+		config.getTravel().put(Location.FARMING_GUILD, TravelMethod.FARMING_CAPE);
+		final SupplyPlan farming = plan(config, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertTrue(find(farming, "Farming cape").isWear());
+		assertFalse(find(farming, TravelItem.ARDOUGNE_CLOAK.getDisplayName()).isWear());
+	}
+
+	@Test
+	public void yieldCapeIsBroughtWhenTheRouteDoesNotUseIt()
+	{
+		final RunConfig config = onlyPatches(PatchType.HERB, Patch.CATHERBY_HERB);
+		config.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SKILLCAPE_FARMING, 1);
+		final SupplyPlan plan = plan(config, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		final SupplyLine cape = find(plan, "Farming cape");
+		assertNotNull(cape);
+		assertTrue(cape.isWear());
+		assertEquals(SupplyLine.Group.OPTIONAL, cape.getGroup());
+	}
+
+	@Test
+	public void uncombinedMaxCapeIsPreferredToTheFarmingCape()
+	{
+		final RunConfig config = onlyPatches(PatchType.HERB, Patch.CATHERBY_HERB);
+		config.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SKILLCAPE_MAX, 1);
+		bank.put(ItemID.SKILLCAPE_FARMING, 1);
+		final SupplyPlan plan = plan(config, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertTrue(find(plan, "Max cape").isWear());
+		assertNull(find(plan, "Farming cape"));
+	}
+
+	@Test
+	public void combinedArdougneMaxCapeIsNotYieldGear()
+	{
+		assertEquals(TravelItem.MAX_CAPE, SupplyCalculator.herbYieldCape(
+			holdings(Collections.singletonMap(ItemID.SKILLCAPE_MAX, 1), Collections.emptySet())));
+		assertNull(SupplyCalculator.herbYieldCape(
+			holdings(Collections.singletonMap(ItemID.SKILLCAPE_MAX_ARDY, 1), Collections.emptySet())));
+
+		final RunConfig config = onlyPatches(PatchType.HERB, Patch.ARDOUGNE_HERB);
+		config.getTravel().put(Location.ARDOUGNE_FARM, TravelMethod.ARDOUGNE_CLOAK_FARM);
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SKILLCAPE_MAX_ARDY, 1);
+		final SupplyPlan plan = plan(config, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertNull(find(plan, "Max cape"));
+		assertNull(find(plan, "Farming cape"));
+		assertTrue(plan.getWarnings().toString(), plan.getWarnings().stream()
+			.anyMatch(w -> w.contains("Farming cape or uncombined Max cape")));
+		assertTrue(find(plan, TravelItem.ARDOUGNE_CLOAK.getDisplayName()).isWear());
+	}
+
+	@Test
+	public void capeSlotExceptionsStillWinThenHerbsWearTheYieldCapeAgain()
+	{
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SKILLCAPE_MAX, 1);
+		bank.put(ItemID.HUNDRED_PIRATE_DIVING_HELMET, 1);
+		bank.put(ItemID.HUNDRED_PIRATE_DIVING_BACKPACK, 1);
+		bank.put(ItemID.TZHAAR_CAPE_FIRE, 1);
+
+		final RunConfig graceful = onlyPatches(PatchType.HERB, Patch.CATHERBY_HERB);
+		graceful.setOutfit(Outfit.GRACEFUL);
+		graceful.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		final SupplyPlan gracefulPlan = plan(graceful, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertFalse(find(gracefulPlan, "Max cape").isWear());
+		assertEquals(1, find(gracefulPlan, "Max cape").getSlots());
+
+		final RunConfig dive = new RunConfig();
+		dive.setEnabledTypes(EnumSet.of(PatchType.HERB, PatchType.SEAWEED));
+		dive.sanitise();
+		for (Patch patch : Patch.values())
+		{
+			if (patch != Patch.CATHERBY_HERB && patch.getType() != PatchType.SEAWEED)
+			{
+				dive.getDisabledPatches().add(patch);
+			}
+		}
+		dive.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		final SupplyPlan divePlan = plan(dive, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertTrue(find(divePlan, "Diving apparatus").isWear());
+		assertFalse(find(divePlan, "Max cape").isWear());
+
+		final RunConfig herbsAfterDive = onlyPatches(PatchType.HERB, Patch.CATHERBY_HERB);
+		herbsAfterDive.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		assertTrue(find(plan(herbsAfterDive, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true), "Max cape").isWear());
+
+		final RunConfig hespori = new RunConfig();
+		hespori.setEnabledTypes(EnumSet.of(PatchType.HERB, PatchType.HESPORI));
+		hespori.sanitise();
+		for (Patch patch : Patch.values())
+		{
+			if (patch != Patch.CATHERBY_HERB && patch != Patch.FARMING_GUILD_HESPORI)
+			{
+				hespori.getDisabledPatches().add(patch);
+			}
+		}
+		hespori.getTravel().put(Location.CATHERBY, TravelMethod.CATHERBY_TELEPORT);
+		final Function<Patch, PatchPrediction> harvestable = p -> p == Patch.FARMING_GUILD_HESPORI
+			? new PatchPrediction(p, Crop.HESPORI, PatchState.HARVESTABLE, 0, 4, 0, 0, 0,
+				PatchPrediction.Source.THIS_PLUGIN)
+			: null;
+		final SupplyPlan hesporiPlan = plan(hespori, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			harvestable, true);
+		assertTrue(find(hesporiPlan, "item " + ItemID.TZHAAR_CAPE_FIRE).isWear());
+		assertFalse(find(hesporiPlan, "Max cape").isWear());
+	}
+
+	@Test
+	public void runsWithNoHerbHarvestKeepSlotSavingWear()
+	{
+		final RunConfig trees = onlyType(PatchType.TREE);
+		final Map<Integer, Integer> bank = new HashMap<>();
+		bank.put(ItemID.SKILLCAPE_MAX, 1);
+		bank.put(ItemID.ARDY_CAPE_ELITE, 1);
+		final SupplyPlan treePlan = plan(trees, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertNull(find(treePlan, "Farming cape"));
+		assertTrue(find(treePlan, "Max cape") == null || find(treePlan, "Max cape").getGroup() != SupplyLine.Group.OPTIONAL);
+
+		final RunConfig plantOnly = onlyPatches(PatchType.HERB, Patch.ARDOUGNE_HERB);
+		plantOnly.getTravel().put(Location.ARDOUGNE_FARM, TravelMethod.ARDOUGNE_CLOAK_FARM);
+		final Function<Patch, PatchPrediction> empty = p -> prediction(p, PatchState.EMPTY);
+		final SupplyPlan plantPlan = plan(plantOnly, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			empty, true);
+		assertNull(find(plantPlan, "Max cape"));
+		assertTrue(find(plantPlan, TravelItem.ARDOUGNE_CLOAK.getDisplayName()).isWear());
+
+		plantOnly.setRecommendEquipmentBoosts(false);
+		final SupplyPlan boostsOff = plan(plantOnly, AccessSnapshot.UNKNOWN, holdings(bank, Collections.emptySet()),
+			NEVER_SEEN, true);
+		assertNull(find(boostsOff, "Max cape"));
+		assertTrue(find(boostsOff, TravelItem.ARDOUGNE_CLOAK.getDisplayName()).isWear());
 	}
 }

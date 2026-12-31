@@ -71,7 +71,7 @@ public class RunConfig
 	private Map<PatchType, Compost> compost = defaultCompost();
 	private int plantCureDoses = 0;
 	private boolean useCurePlant = false;
-	/** Suggest magic secateurs (+10% herb yield) as an optional item. */
+	/** Suggest magic secateurs and a Farming or uncombined Max cape as optional yield items. */
 	private boolean recommendEquipmentBoosts = true;
 
 	// Travel

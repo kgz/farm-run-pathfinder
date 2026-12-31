@@ -48,5 +48,7 @@ public class BankTeleportTest
 			bank(ItemID.SKILLCAPE_CRAFTING, ItemID.RING_OF_DUELING_8, ItemID.RING_OF_WEALTH_5)));
 		assertEquals(BankTeleport.RING_OF_WEALTH, BankTeleport.best(crafting(50), bank(ItemID.RING_OF_WEALTH_5)));
 		assertNull(BankTeleport.best(crafting(50), bank()));
+		assertNull(BankTeleport.best(crafting(50), bank(ItemID.SKILLCAPE_MAX_ARDY)));
+		assertEquals(BankTeleport.MAX_CAPE, BankTeleport.best(crafting(50), bank(ItemID.SKILLCAPE_MAX)));
 	}
 }

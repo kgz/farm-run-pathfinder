@@ -1,5 +1,6 @@
 package com.farmrunpathfinder.data.travel;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -11,6 +12,7 @@ import com.farmrunpathfinder.data.PatchType;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
+import net.runelite.api.gameval.ItemID;
 import org.junit.Test;
 
 public class TravelDataTest
@@ -141,6 +143,19 @@ public class TravelDataTest
 				assertTrue(item + " repeats item " + id, seen.add(id));
 			}
 		}
+	}
+
+	@Test
+	public void maxCapeIsUncombinedOnly()
+	{
+		assertArrayEquals(new int[]{ItemID.SKILLCAPE_MAX, ItemID.SKILLCAPE_MAX_WORN}, TravelItem.MAX_CAPE.getItemIds());
+		final Set<Integer> cloak = new HashSet<>();
+		for (int id : TravelItem.ARDOUGNE_CLOAK.getItemIds())
+		{
+			cloak.add(id);
+		}
+		assertTrue(cloak.contains(ItemID.SKILLCAPE_MAX_ARDY));
+		assertFalse(cloak.contains(ItemID.SKILLCAPE_MAX));
 	}
 
 	@Test

@@ -228,6 +228,12 @@ public class RoutePlannerTest
 			bank(ItemID.SKILLCAPE_MAX, 1), new PohSetup(), walked);
 		assertEquals(TravelMethod.CONSTRUCTION_CAPE_TAVERLEY, leg.getMethod());
 		assertEquals(Departure.DIRECT, leg.getDeparture());
+		assertFalse(RoutePlanner.between(Location.FALADOR_PARK, Location.TAVERLEY, config, maxed,
+			bank(ItemID.SKILLCAPE_MAX_ARDY, 1), new PohSetup(), walked).getMethod()
+			== TravelMethod.CONSTRUCTION_CAPE_TAVERLEY);
+		assertFalse(RoutePlanner.plan(Collections.singletonList(Patch.FARMING_GUILD_HERB), config, maxed,
+			bank(ItemID.SKILLCAPE_MAX_ARDY, 1), new PohSetup()).getStops().get(0).getMethod()
+			== TravelMethod.MAX_CAPE_FARMING_GUILD);
 	}
 
 	@Test

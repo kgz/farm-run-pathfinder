@@ -76,6 +76,7 @@ public enum TravelItem
 	HUNTER_CAPE("Hunter cape", needs(Requirement.skill(Skill.HUNTER, 99)), ItemID.SKILLCAPE_HUNTING, ItemID.SKILLCAPE_HUNTING_TRIMMED),
 	CONSTRUCTION_CAPE("Construction cape", needs(Requirement.skill(Skill.CONSTRUCTION, 99)),
 		ItemID.SKILLCAPE_CONSTRUCTION, ItemID.SKILLCAPE_CONSTRUCTION_TRIMMED),
+	/** Uncombined Max cape only. Combined max capes lose skillcape perks. */
 	MAX_CAPE("Max cape", needs(Requirement.allSkills(99)), ItemID.SKILLCAPE_MAX, ItemID.SKILLCAPE_MAX_WORN),
 	ACHIEVEMENT_DIARY_CAPE("Achievement diary cape", needs(Requirement.allDiaries(AchievementDiary.Tier.ELITE)),
 		ItemID.SKILLCAPE_AD, ItemID.SKILLCAPE_AD_TRIMMED),
