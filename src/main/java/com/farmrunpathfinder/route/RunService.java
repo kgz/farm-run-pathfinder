@@ -184,6 +184,7 @@ public class RunService
 		}
 		// Too much for one inventory: bank partway, as often as needed, where it costs least
 		final List<BankStop> bankStops = new ArrayList<>();
+		Route planned = route;
 		if (supplies.getSlots() > SupplyCalculator.INVENTORY_SLOTS)
 		{
 			Banked banked = bankStops(config, access, holdings, selection, route);
@@ -196,6 +197,7 @@ public class RunService
 				banked = supplies.getSlots() > SupplyCalculator.INVENTORY_SLOTS
 					? bankStops(config, access, holdings, selection, route) : null;
 			}
+			planned = route;
 			if (banked != null)
 			{
 				route = banked.route;
@@ -217,7 +219,7 @@ public class RunService
 		if (SupplyCalculator.hesporiFight(selection.getPatches(), patchTracker::predict) && route.getStops().size() > 1
 			&& HesporiPacker.hesporiAt(route) >= 0)
 		{
-			final Banked split = hesporiSplit(config, access, holdings, selection, route);
+			final Banked split = hesporiSplit(config, access, holdings, selection, planned);
 			route = split.route;
 			supplies = split.first;
 			bankStops.clear();
@@ -450,7 +452,8 @@ public class RunService
 
 	/**
 	 * Bank before Hespori for combat gear, and after it if farm stops remain. Farm stretches are packed again
-	 * without the combat kit, so cuts from packing Hespori with farm stops do not stay.
+	 * from the unbanked planned route, without the combat kit, so cuts and from-bank legs from packing Hespori
+	 * with farm stops do not stay.
 	 */
 	private Banked hesporiSplit(RunConfig config, AccessSnapshot access, Holdings holdings, RunSelection selection,
 		Route route)

@@ -183,6 +183,81 @@ public class HesporiPackerTest
 	}
 
 	@Test
+	public void hesporiFirstKeepsEveryStopAndTheBankAfterIt()
+	{
+		final Route first = new Route(Arrays.asList(stop(Location.HESPORI), stop(Location.CATHERBY),
+			stop(Location.LUMBRIDGE), stop(Location.VARROCK)), RouteMode.AUTOPILOT, 80, 0);
+		final BankPlanner.Slots farm = (a, b) -> {
+			int slots = 0;
+			for (int i = a; i < b; i++)
+			{
+				if (first.getStops().get(i).getLocation() == Location.HESPORI)
+				{
+					throw new AssertionError("farm slots asked for a stretch that includes Hespori");
+				}
+				slots += FARM_SLOTS;
+			}
+			return slots;
+		};
+		final HesporiPacker.Packed packed = pack(first, farm, false);
+		assertEquals(4, packed.getRoute().getStops().size());
+		assertEquals(Location.HESPORI, packed.getRoute().getStops().get(0).getLocation());
+		assertEquals(Location.VARROCK, packed.getRoute().getStops().get(3).getLocation());
+		assertEquals(Arrays.asList(0), afterStops(packed.getVisits()));
+		assertEquals(Location.HESPORI, packed.getVisits().get(0).getLocation());
+	}
+
+	@Test
+	public void diveThenHesporiKeepsEveryStopAndTheDiveBank()
+	{
+		final Route dive = new Route(Arrays.asList(stop(Location.FOSSIL_ISLAND_UNDERWATER), stop(Location.HESPORI),
+			stop(Location.VARROCK), stop(Location.LUMBRIDGE)), RouteMode.AUTOPILOT, 80, 0);
+		final BankPlanner.Slots farm = (a, b) -> {
+			if (a < 2)
+			{
+				throw new AssertionError("dive and Hespori are not packed as a farm stretch");
+			}
+			return (b - a) * FARM_SLOTS;
+		};
+		final HesporiPacker.Packed packed = pack(dive, farm, true);
+		assertEquals(4, packed.getRoute().getStops().size());
+		assertEquals(Location.FOSSIL_ISLAND_UNDERWATER, packed.getRoute().getStops().get(0).getLocation());
+		assertEquals(Location.HESPORI, packed.getRoute().getStops().get(1).getLocation());
+		assertEquals(Arrays.asList(0, 1), afterStops(packed.getVisits()));
+		assertEquals(Location.FOSSIL_ISLAND_UNDERWATER, packed.getVisits().get(0).getLocation());
+		assertEquals(Location.HESPORI, packed.getVisits().get(1).getLocation());
+	}
+
+	@Test
+	public void packingAfterMixedBankLegRewritesKeepsThePlannedFarmLegs()
+	{
+		final BankPlanner.Result mixed = mixedPlan(ROUTE);
+		int rewritten = -1;
+		for (int i = 0; i < ROUTE.getStops().size(); i++)
+		{
+			if (ROUTE.getStops().get(i).getLocation() != Location.HESPORI
+				&& mixed.getRoute().getStops().get(i).getLegSeconds() != ROUTE.getStops().get(i).getLegSeconds())
+			{
+				rewritten = i;
+			}
+		}
+		assertTrue("mixed packing should rewrite a farm leg after a bank", rewritten >= 0);
+		final HesporiPacker.Packed packed = pack(ROUTE, farmOnly(), false);
+		assertEquals(ROUTE.getStops().size(), packed.getRoute().getStops().size());
+		for (int i = 0; i < ROUTE.getStops().size(); i++)
+		{
+			assertEquals(ROUTE.getStops().get(i).getLocation(), packed.getRoute().getStops().get(i).getLocation());
+			assertEquals(ROUTE.getStops().get(i).getLegSeconds(), packed.getRoute().getStops().get(i).getLegSeconds(),
+				1e-9);
+		}
+		assertEquals(ROUTE.getStops().get(rewritten).getLegSeconds(),
+			packed.getRoute().getStops().get(rewritten).getLegSeconds(), 1e-9);
+		assertTrue(mixed.getRoute().getStops().get(rewritten).getLegSeconds()
+			!= packed.getRoute().getStops().get(rewritten).getLegSeconds());
+		assertEquals(ROUTE.getTravelSeconds(), packed.getRoute().getTravelSeconds(), 1e-9);
+	}
+
+	@Test
 	public void seaweedFirstKeepsTheDiveBankThenIsolatesHespori()
 	{
 		final Route dive = new Route(Arrays.asList(stop(Location.FOSSIL_ISLAND_UNDERWATER), stop(Location.CATHERBY),

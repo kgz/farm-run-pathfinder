@@ -112,7 +112,7 @@ final class HesporiPacker
 	{
 		if (to - from <= 0)
 		{
-			return new Stretch(stops, travel, new ArrayList<>());
+			return new Stretch(new ArrayList<>(stops), travel, new ArrayList<>());
 		}
 		double stretchTravel = 0;
 		final List<RouteStop> slice = new ArrayList<>();
@@ -132,7 +132,7 @@ final class HesporiPacker
 		}
 		if (result == null)
 		{
-			return new Stretch(stops, travel, new ArrayList<>());
+			return new Stretch(new ArrayList<>(stops), travel, new ArrayList<>());
 		}
 		final List<RouteStop> onward = new ArrayList<>(stops);
 		final List<RouteStop> packed = result.getRoute().getStops();
